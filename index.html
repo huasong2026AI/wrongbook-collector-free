@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>我的错题世界</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="css/style.css?v=20260820-13" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">🌌</span>
+    <div>
+      <h1>我的错题世界</h1>
+      <p class="tagline">拍照收录 · AI 学科识别 · 四步解析 · 宇宙错题本</p>
+    </div>
+  </div>
+  <nav class="tabs" id="mainTabs">
+    <button class="tab-btn active" data-tab="collect">📥 收集错题</button>
+    <button class="tab-btn" data-tab="book">📚 错题本</button>
+    <button class="tab-btn" data-tab="settings">⚙️ 设置</button>
+  </nav>
+</header>
+
+<main>
+  <!-- ============ 收集页 ============ -->
+  <section id="tab-collect" class="tab-pane active">
+    <div class="grid-2">
+      <div class="card">
+        <h2 class="card-title">1️⃣ 上传题目</h2>
+        <div id="dropzone" class="dropzone">
+          <input type="file" id="fileInput" accept="image/*" multiple capture="environment" hidden />
+          <div class="dz-hint">📷 拖拽图片到此处，或 <span class="dz-link">点击选择图片</span><br />
+            <small>支持一次选多张（同一道题的不同页面 / 步骤），自动压缩后发送给 AI</small>
+          </div>
+        </div>
+        <div id="pendingThumbs" class="thumbs"></div>
+        <label class="field-label" for="pendingText">补充文字（可选）— 图片不清晰时，可把题目原文粘贴到这里</label>
+        <textarea id="pendingText" class="textarea" rows="3" placeholder="例如：求 ∫₀¹ x² dx 的值……"></textarea>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">2️⃣ 学科与模型</h2>
+        <div class="field">
+          <label class="field-label">学科（默认自动识别）</label>
+          <div id="catTabs" class="cat-tabs hidden"></div>
+          <select id="subjectSelect" class="select"></select>
+        </div>
+        <div class="field" id="modelField">
+          <label class="field-label">AI 模型</label>
+          <select id="modelSelect" class="select"></select>
+          <p id="modelHint" class="hint"></p>
+        </div>
+        <button id="btnAnalyze" class="btn btn-primary btn-lg">🚀 开始分析</button>
+        <div id="steps" class="steps hidden"></div>
+      </div>
+    </div>
+
+    <div id="resultPanel" class="hidden">
+      <div class="card result-head">
+        <div class="result-title-row">
+          <h2>✅ 分析结果（已自动保存到错题本）</h2>
+          <span id="resBadge" class="badge"></span>
+        </div>
+        <div class="result-meta">
+          <span class="muted">移动学科：</span>
+          <select id="resCatSelect" class="select sm"></select>
+          <select id="resSubjectSelect" class="select sm"></select>
+          <span id="resModel" class="muted"></span>
+        </div>
+        <div class="actions">
+          <button id="btnExportQ" class="btn btn-primary btn-sm">📄 导出此题 MD</button>
+          <button id="btnCopyQ" class="btn btn-ghost btn-sm">📋 复制 MD</button>
+          <button id="btnRegen" class="btn btn-ghost btn-sm">🔄 重新生成</button>
+          <button id="btnEditQ" class="btn btn-ghost btn-sm">✏️ 编辑</button>
+          <button id="btnNewQ" class="btn btn-ghost btn-sm">➕ 收录下一题</button>
+        </div>
+      </div>
+      <div class="result-sections">
+        <section class="card sec">
+          <h3>1️⃣ 知识点分析</h3>
+          <div id="resKP" class="md-body"></div>
+        </section>
+        <section class="card sec">
+          <h3>📋 原题</h3>
+          <div class="orig-section">
+            <label class="field-label" for="resTitle">题目名称（自定义，可随时修改，用于快速辨识）</label>
+            <input id="resTitle" class="input" placeholder="例如：导数求极值真题 / 光合作用实验题…" />
+            <div id="resOriginalImgs" class="orig-imgs"></div>
+            <label class="field-label">题目中文解释</label>
+            <div id="resQuestionExplanation" class="md-body"></div>
+            <div id="resOriginalTextWrap" class="hidden">
+              <label class="field-label">补充原题文字</label>
+              <div id="resOriginalText" class="orig-text"></div>
+            </div>
+          </div>
+        </section>
+        <section class="card sec">
+          <h3>2️⃣ 正确解答</h3>
+          <div id="resSol" class="md-body"></div>
+        </section>
+        <section class="card sec">
+          <h3>3️⃣ 错误原因分析</h3>
+          <div id="resErr" class="md-body"></div>
+        </section>
+        <section class="card sec">
+          <h3>4️⃣ 类似训练题</h3>
+          <div id="resPrac" class="md-body"></div>
+          <h4 class="sub">训练题答案</h4>
+          <div id="resPracAns" class="md-body"></div>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 错题本 ============ -->
+  <section id="tab-book" class="tab-pane">
+    <div class="world-layout">
+      <div class="card world-top">
+        <div class="world-top-head">
+          <h2>📚 学科</h2>
+          <button id="btnSyncAll" class="btn btn-ghost btn-sm" title="把全部错题同步为本地文件夹（按学科分类）">📁 同步</button>
+        </div>
+        <div id="bookTree" class="world-tree"></div>
+      </div>
+      <div class="world-bottom">
+        <aside class="card world-side">
+          <div class="world-qlist">
+            <div id="bookHead" class="hidden">
+              <div class="book-head-row">
+                <h2 id="bookTitle"></h2>
+                <div class="actions">
+                  <input id="bookFilter" class="input search" placeholder="🔍 搜索…" />
+                </div>
+              </div>
+              <div class="actions" style="margin-top:8px">
+                <button id="btnImportSubjectMd" class="btn btn-ghost btn-sm" title="从本地 Markdown 文件导入错题到本学科">📥 导入 MD</button>
+                <input type="file" id="importSubjectMdFile" accept=".md,.markdown,.txt" multiple hidden />
+                <button id="btnExportSubject" class="btn btn-primary btn-sm">📄 导出学科 MD</button>
+              </div>
+              <p id="bookMeta" class="hint"></p>
+            </div>
+            <div id="bookEmpty" class="empty-state">
+              👈 从上方选择一个学科查看错题；<br />
+              或先到「📥 收集错题」上传题目，AI 会自动归类。
+            </div>
+            <div id="bookList"></div>
+          </div>
+        </aside>
+        <div class="card world-main">
+          <div id="bookGraph"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 设置 ============ -->
+  <section id="tab-settings" class="tab-pane">
+    <div class="grid-2">
+      <div class="card">
+        <h2 class="card-title">🤖 AI 服务</h2>
+        <p class="hint">使用 Google Gemini 多模态模型（支持 gemini-3.1-flash-lite / gemini-3.5-flash-lite 等）。API Key 仅保存在本机浏览器中。</p>
+        <div id="providerRadios" class="provider-row"></div>
+        <div id="providerForm"></div>
+        <div class="actions">
+          <button id="btnTestConn" class="btn btn-ghost">🔌 测试连接</button>
+          <button id="btnListModels" class="btn btn-ghost">🗂 查询可用模型</button>
+        </div>
+        <div id="connResult" class="hint"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">📁 学科管理</h2>
+        <p class="hint">扁平学科列表（数学、英语、日语…）可自由添加、重命名、删除，新增学科会同步出现在宇宙图谱中。</p>
+        <div id="subjectManager"></div>
+      </div>
+
+      <div class="card">
+        <h2 class="card-title">💾 数据管理</h2>
+        <div class="actions">
+          <button id="btnExportJson" class="btn btn-ghost">⬇️ 导出 JSON 备份</button>
+          <button id="btnImportJson" class="btn btn-ghost">⬆️ 导入 JSON 备份</button>
+          <button id="btnClearData" class="btn btn-danger">🗑 清空全部数据</button>
+        </div>
+        <input type="file" id="importFile" accept=".json" hidden />
+        <p class="hint">数据保存在本机浏览器（localStorage + IndexedDB）。JSON 备份<b>包含全部原题图片</b>（文件可能较大）；也可用「导出 MD」或「同步到文件夹」。</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="modalRoot"></div>
+<div id="toast"></div>
+
+<footer class="app-footer">
+  🔒 隐私说明：所有错题（文字 + 图片）均只保存在<strong>你自己的浏览器本地</strong>（localStorage + IndexedDB），不会上传到任何服务器，作者也看不到你的错题。为防止误删或换设备丢失，请定期到「⚙️ 设置 → 💾 数据管理」点击「⬇️ 导出 JSON 备份」（含全部图片），或使用「📄 导出 MD」保存单题 / 单学科。
+</footer>
+
+<script src="js/config.js?v=20260820-13"></script>
+<script src="js/db.js?v=20260820-13"></script>
+<script src="js/store.js?v=20260820-13"></script>
+<script src="js/ai.js?v=20260820-13"></script>
+<script src="js/md.js?v=20260820-13"></script>
+<script src="js/app.js?v=20260820-13"></script>
+</body>
+</html>
